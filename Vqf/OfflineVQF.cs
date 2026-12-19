@@ -63,8 +63,7 @@ public static class OfflineVQF
             hasMag ? result.Delta.AsSpan() : default,
             MemoryMarshal.Cast<Vector3D, double>(result.Bias.AsSpan()),
             result.BiasSigma, result.RestDetected,
-            // magDist is also used as a buffer for the forward pass, so it is needed even without magnetometer
-            hasMag ? result.MagDistDetected : new bool[n]);
+            hasMag ? result.MagDistDetected.AsSpan() : default);
         return result;
     }
 
@@ -99,7 +98,10 @@ public static class OfflineVQF
                 vqf.Update(gyr.Slice(3 * i, 3), acc.Slice(3 * i, 3));
             }
             rest[i] = vqf.RestDetected;
-            magDist[i] = vqf.MagDistDetected;
+            if (hasMag)
+            {
+                magDist[i] = vqf.MagDistDetected;
+            }
             vqf.StateReference.Bias.AsSpan().CopyTo(bias.Slice(3 * i, 3));
             _ = VQF.Matrix3Inv(vqf.StateReference.BiasP, biasPInv1.AsSpan(9 * i, 9));
         }
@@ -123,7 +125,10 @@ public static class OfflineVQF
                 vqf.Update(tempGyr, acc.Slice(3 * i, 3));
             }
             rest[i] = rest[i] || vqf.RestDetected;
-            magDist[i] = magDist[i] && vqf.MagDistDetected;
+            if (hasMag)
+            {
+                magDist[i] = magDist[i] && vqf.MagDistDetected;
+            }
 
             vqf.StateReference.Bias.AsSpan().CopyTo(bias2);
             _ = VQF.Matrix3Inv(vqf.StateReference.BiasP, biasPInv2);

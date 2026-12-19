@@ -63,32 +63,33 @@ public sealed class ImplementationComparisonTests
         Dictionary<int, Action<VQF>> Events)> SampleWiseConfigs = new()
         {
             ["multirate"] = (MagInput.Normal, 2, 4, []),
-            ["setters"] = (MagInput.Disturbed, 1, 1, new Dictionary<int, Action<VQF>>
+            ["setters"] = (MagInput.Disturbed, 2, 4, new Dictionary<int, Action<VQF>>
             {
                 [2000] = v =>
                 {
                     v.SetTauMag(5.0);
                     v.SetRestDetectionThresholds(3.0, 0.8);
                 },
-                [4000] = v =>
+                // after the reference has been established, before the disturbance
+                [5000] = v => v.SetMagRef(44.0, 1.2),
+                [7000] = v =>
                 {
                     v.SetMotionBiasEstEnabled(false);
                     v.SetRestBiasEstEnabled(false);
                     v.SetMagDistRejectionEnabled(false);
                 },
-                [6000] = v =>
+                [8500] = v =>
                 {
                     v.SetMotionBiasEstEnabled(true);
                     v.SetRestBiasEstEnabled(true);
                     v.SetMagDistRejectionEnabled(true);
                 },
-                [8000] = v =>
+                [10000] = v =>
                 {
                     v.SetBiasEstimate(new Vector3D(0.01, -0.02, 0.005), 0.3);
-                    v.SetMagRef(50.0, 1.0);
+                    v.SetTauAcc(2.0);
                 },
-                [10000] = v => v.SetTauAcc(2.0),
-                [12000] = v => v.ResetState(),
+                [12500] = v => v.ResetState(),
             }),
         };
 
@@ -184,6 +185,7 @@ public sealed class ImplementationComparisonTests
             Add("magRefDip", vqf.MagRefDip);
         }
 
+        AssertSameKeys(ReferenceOutputKeys(name), result.Keys, $"{name}: outputs");
         foreach (KeyValuePair<string, List<double>> entry in result)
         {
             TestData.AssertClose(TestData.Reference[$"{name}__{entry.Key}"], [.. entry.Value], $"{name}: {entry.Key}");
@@ -213,6 +215,7 @@ public sealed class ImplementationComparisonTests
             new VQF(parameters, TestData.Ts).UpdateBatch(TestData.Gyr, TestData.Acc, mag));
 
         string[] keys = mag is null ? ["quat6D"] : ["quat6D", "quat9D", "delta"];
+        AssertSameKeys(ReferenceOutputKeys(name), keys, $"{name}: outputs");
         foreach (string key in keys)
         {
             TestData.AssertClose(TestData.Reference[$"{name}__{key}"], result[key], $"{name}: {key}");
@@ -234,6 +237,38 @@ public sealed class ImplementationComparisonTests
         AssertBatchResult(name, result, mag is not null);
     }
 
+    /// <summary>
+    /// Every configuration in the reference data must be compared, so that a configuration added only to
+    /// generate_reference.py is not silently ignored.
+    /// </summary>
+    [TestMethod]
+    public void AllReferenceConfigsAreCompared()
+    {
+        string[] referenceConfigs = [.. TestData.Reference.Keys
+            .Select(key => key[..key.IndexOf("__", StringComparison.Ordinal)])
+            .Distinct()];
+        string[] configs = [.. Configs.Keys, .. OfflineConfigs.Keys, .. BasicConfigs.Keys, .. SampleWiseConfigs.Keys];
+        AssertSameKeys(referenceConfigs, configs, "configurations");
+    }
+
+    private static void AssertSameKeys(IEnumerable<string> expected, IEnumerable<string> actual, string message) =>
+        Assert.AreSequenceEqual(
+            [.. expected.OrderBy(k => k, StringComparer.Ordinal)],
+            [.. actual.OrderBy(k => k, StringComparer.Ordinal)],
+            message);
+
+    /// <summary>
+    /// Returns the output names (without the final state) of a configuration in the reference data.
+    /// </summary>
+    private static string[] ReferenceOutputKeys(string name)
+    {
+        string prefix = $"{name}__";
+        return [.. TestData.Reference.Keys
+            .Where(key => key.StartsWith(prefix, StringComparison.Ordinal)
+                && !key.StartsWith($"{prefix}state__", StringComparison.Ordinal))
+            .Select(key => key[prefix.Length..])];
+    }
+
     private static Vector3D[]? SelectMag(MagInput magInput) => magInput switch
     {
         MagInput.Normal => TestData.Mag,
@@ -247,7 +282,8 @@ public sealed class ImplementationComparisonTests
             ? ["quat6D", "bias", "biasSigma", "restDetected", "quat9D", "delta", "magDistDetected"]
             : ["quat6D", "bias", "biasSigma", "restDetected"];
         string[] actualKeys = [.. result.Keys];
-        Assert.AreEquivalent(keys, actualKeys, $"{name}: outputs");
+        AssertSameKeys(keys, actualKeys, $"{name}: outputs");
+        AssertSameKeys(ReferenceOutputKeys(name), keys, $"{name}: reference outputs");
         foreach (string key in keys)
         {
             TestData.AssertClose(TestData.Reference[$"{name}__{key}"], result[key], $"{name}: {key}");

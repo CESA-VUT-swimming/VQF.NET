@@ -27,7 +27,7 @@ internal static class TestData
     public static Vector3D[] Mag => ToVectors(ImuData.Value["mag"]);
 
     /// <summary>
-    /// Magnetometer data with a synthetic disturbance that lasts longer than <see cref="VQFParams.MagMaxRejectionTime"/>
+    /// Magnetometer data with a synthetic disturbance that starts after the magnetic reference has been established
     /// (must match disturbMag in generate_reference.py).
     /// </summary>
     public static Vector3D[] DisturbedMag
@@ -36,7 +36,7 @@ internal static class TestData
         {
             // constant offset in the sensor frame, e.g. caused by a nearby magnet
             Vector3D[] mag = Mag;
-            for (int i = 2000; i < 9500; i++)
+            for (int i = 6000; i < 12000; i++)
             {
                 mag[i] = new Vector3D(mag[i].X + 20.0, mag[i].Y - 10.0, mag[i].Z + 5.0);
             }

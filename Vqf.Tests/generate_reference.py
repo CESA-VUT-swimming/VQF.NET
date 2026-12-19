@@ -60,15 +60,15 @@ BASIC_CONFIGS = {
 # events: setter calls applied before the update of the given sample index
 SAMPLEWISE_CONFIGS = {
     'multirate': dict(params={}, mag=True, accEvery=2, magEvery=4, events={}),
-    'setters': dict(params={}, mag='disturbed', accEvery=1, magEvery=1, events={
+    'setters': dict(params={}, mag='disturbed', accEvery=2, magEvery=4, events={
         2000: [('setTauMag', 5.0), ('setRestDetectionThresholds', 3.0, 0.8)],
-        4000: [('setMotionBiasEstEnabled', False), ('setRestBiasEstEnabled', False),
+        5000: [('setMagRef', 44.0, 1.2)],  # after the reference has been established, before the disturbance
+        7000: [('setMotionBiasEstEnabled', False), ('setRestBiasEstEnabled', False),
                ('setMagDistRejectionEnabled', False)],
-        6000: [('setMotionBiasEstEnabled', True), ('setRestBiasEstEnabled', True),
+        8500: [('setMotionBiasEstEnabled', True), ('setRestBiasEstEnabled', True),
                ('setMagDistRejectionEnabled', True)],
-        8000: [('setBiasEstimate', np.array([0.01, -0.02, 0.005]), 0.3), ('setMagRef', 50.0, 1.0)],
-        10000: [('setTauAcc', 2.0)],
-        12000: [('resetState',)],
+        10000: [('setBiasEstimate', np.array([0.01, -0.02, 0.005]), 0.3), ('setTauAcc', 2.0)],
+        12500: [('resetState',)],
     }),
 }
 
@@ -99,9 +99,13 @@ def runSampleWise(gyr, acc, mag, Ts, config):
 
 
 def disturbMag(mag):
-    """Adds a synthetic magnetic disturbance that lasts longer than magMaxRejectionTime (see TestData.DisturbedMag)."""
+    """Adds a synthetic magnetic disturbance (see TestData.DisturbedMag).
+
+    It starts after the magnetic reference has been established (around sample 4500), so that the detection of a new
+    disturbance is tested as well as the acceptance of the disturbed field as the new reference.
+    """
     mag = mag.copy()
-    mag[2000:9500] += [20.0, -10.0, 5.0]  # constant offset in the sensor frame, e.g. caused by a nearby magnet
+    mag[6000:12000] += [20.0, -10.0, 5.0]  # constant offset in the sensor frame, e.g. caused by a nearby magnet
     return mag
 
 

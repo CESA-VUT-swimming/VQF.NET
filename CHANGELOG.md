@@ -18,7 +18,7 @@ version.
   class only in case cannot be used from case-insensitive languages such as Visual Basic.
 - Invalid time constants are reported with the name of the actual argument (`tauAcc`, or `parameters` with the name of
   the invalid `VQFParams` property in the message) instead of `tau`.
-- `OfflineVQF.Run` without magnetometer data no longer allocates unused buffers.
+- `OfflineVQF.Run` without magnetometer data no longer allocates buffers for the magnetometer-based outputs.
 - The NuGet package has an icon, copyright and release notes.
 
 ## [0.1.0] - 2026-12-20
@@ -27,3 +27,6 @@ Ported upstream version: VQF 2.1.2
 ### Added
 - Pure C# implementation of the full and offline version of VQF 2.1.2 (.NET Standard 2.0 and .NET 10), originally
   proposed in [dlaidig/vqf#42](https://github.com/dlaidig/vqf/pull/42).
+
+[Unreleased]: https://github.com/CESA-VUT-swimming/VQF.NET/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/CESA-VUT-swimming/VQF.NET/releases/tag/v0.1.0
