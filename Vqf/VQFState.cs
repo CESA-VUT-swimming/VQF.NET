@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-namespace Vqf;
+namespace VqfNet;
 
 /// <summary>
 /// Filter state of the <see cref="VQF"/> class.

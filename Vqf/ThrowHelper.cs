@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-namespace Vqf;
+namespace VqfNet;
 
 /// <summary>
 /// Argument validation helpers (using the built-in throw helpers where available).

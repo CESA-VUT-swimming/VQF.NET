@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-namespace Vqf;
+namespace VqfNet;
 
 // 3x3 matrix operations (matrices are stored in row-major order).
 public partial class VQF

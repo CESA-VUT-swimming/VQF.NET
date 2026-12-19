@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-namespace Vqf;
+namespace VqfNet;
 
 // Algorithm steps shared by the real-time (VQF) and the offline (OfflineVQF) implementation. In the C++ code, these
 // steps are written out in both places; keep them identical to the C++ code when porting fixes.

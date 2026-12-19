@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-namespace Vqf.Tests;
+namespace VqfNet.Tests;
 
 /// <summary>
 /// Compares the C# implementation with reference outputs of the C++ implementation (see generate_reference.py).
@@ -58,6 +58,40 @@ public sealed class ImplementationComparisonTests
             ["basicvqf_custom_tau"] = (p => p with { TauAcc = 1.0, TauMag = 2.0 }, MagInput.Normal),
         };
 
+    // must match SAMPLEWISE_CONFIGS in generate_reference.py (events are applied before the update of the sample)
+    private static readonly Dictionary<string, (MagInput Mag, int AccEvery, int MagEvery,
+        Dictionary<int, Action<VQF>> Events)> SampleWiseConfigs = new()
+        {
+            ["multirate"] = (MagInput.Normal, 2, 4, []),
+            ["setters"] = (MagInput.Disturbed, 1, 1, new Dictionary<int, Action<VQF>>
+            {
+                [2000] = v =>
+                {
+                    v.SetTauMag(5.0);
+                    v.SetRestDetectionThresholds(3.0, 0.8);
+                },
+                [4000] = v =>
+                {
+                    v.SetMotionBiasEstEnabled(false);
+                    v.SetRestBiasEstEnabled(false);
+                    v.SetMagDistRejectionEnabled(false);
+                },
+                [6000] = v =>
+                {
+                    v.SetMotionBiasEstEnabled(true);
+                    v.SetRestBiasEstEnabled(true);
+                    v.SetMagDistRejectionEnabled(true);
+                },
+                [8000] = v =>
+                {
+                    v.SetBiasEstimate(new Vector3D(0.01, -0.02, 0.005), 0.3);
+                    v.SetMagRef(50.0, 1.0);
+                },
+                [10000] = v => v.SetTauAcc(2.0),
+                [12000] = v => v.ResetState(),
+            }),
+        };
+
     public static IEnumerable<object[]> ConfigNames => Configs.Keys.Select(name => new object[] { name });
 
     public static IEnumerable<object[]> OfflineConfigNames => OfflineConfigs.Keys.Select(name => new object[] { name });
@@ -90,6 +124,70 @@ public sealed class ImplementationComparisonTests
         }
 
         AssertBatchResult(name, result, mag is not null);
+        AssertState(name, vqf.GetState());
+    }
+
+    public static IEnumerable<object[]> SampleWiseConfigNames =>
+        SampleWiseConfigs.Keys.Select(name => new object[] { name });
+
+    /// <summary>
+    /// Compares sample-wise updates with different sampling rates and setter calls during the run with C++.
+    /// </summary>
+    [TestMethod]
+    [DynamicData(nameof(SampleWiseConfigNames))]
+    public void SampleWiseUpdatesMatchCpp(string name)
+    {
+        (MagInput magInput, int accEvery, int magEvery, Dictionary<int, Action<VQF>> events) = SampleWiseConfigs[name];
+        double ts = TestData.Ts;
+        var vqf = new VQF(ts, accEvery * ts, magEvery * ts);
+        Vector3D[] gyr = TestData.Gyr;
+        Vector3D[] acc = TestData.Acc;
+        Vector3D[]? mag = SelectMag(magInput);
+
+        var result = new Dictionary<string, List<double>>();
+        void Add(string key, params double[] values)
+        {
+            if (!result.TryGetValue(key, out List<double>? list))
+            {
+                result[key] = list = [];
+            }
+            list.AddRange(values);
+        }
+
+        for (int i = 0; i < gyr.Length; i++)
+        {
+            if (events.TryGetValue(i, out Action<VQF>? apply))
+            {
+                apply(vqf);
+            }
+            vqf.UpdateGyr(gyr[i]);
+            if (i % accEvery == 0)
+            {
+                vqf.UpdateAcc(acc[i]);
+            }
+            if (mag is not null && i % magEvery == 0)
+            {
+                vqf.UpdateMag(mag[i]);
+            }
+
+            Add("quat3D", vqf.Quat3D.ToArray());
+            Add("quat6D", vqf.Quat6D.ToArray());
+            Add("quat9D", vqf.Quat9D.ToArray());
+            Add("delta", vqf.Delta);
+            Add("bias", vqf.BiasEstimate.ToArray());
+            Add("biasSigma", vqf.BiasSigma);
+            Add("restDetected", vqf.RestDetected ? 1.0 : 0.0);
+            Add("magDistDetected", vqf.MagDistDetected ? 1.0 : 0.0);
+            (double restGyr, double restAcc) = vqf.RelativeRestDeviations;
+            Add("relativeRestDeviations", restGyr, restAcc);
+            Add("magRefNorm", vqf.MagRefNorm);
+            Add("magRefDip", vqf.MagRefDip);
+        }
+
+        foreach (KeyValuePair<string, List<double>> entry in result)
+        {
+            TestData.AssertClose(TestData.Reference[$"{name}__{entry.Key}"], [.. entry.Value], $"{name}: {entry.Key}");
+        }
         AssertState(name, vqf.GetState());
     }
 

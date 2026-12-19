@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-namespace Vqf;
+namespace VqfNet;
 
 /// <summary>
 /// A three-dimensional vector in double precision, e.g. a gyroscope, accelerometer or magnetometer measurement.

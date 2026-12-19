@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-namespace Vqf;
+namespace VqfNet;
 
 /// <summary>
 /// A Versatile Quaternion-based Filter for IMU Orientation Estimation.
@@ -681,7 +681,7 @@ public partial class VQF
         double[] newA = new double[2];
 
         // calculate (and validate) the new coefficients before changing anything
-        FilterCoeffs(tauAcc, _coeffs.AccTs, newB, newA);
+        FilterCoeffs(tauAcc, _coeffs.AccTs, newB, newA, nameof(tauAcc), nameof(tauAcc));
         Params = Params with { TauAcc = tauAcc };
         FilterAdaptStateForCoeffChange(_state.LastAccLp, _coeffs.AccLpB, _coeffs.AccLpA, newB, newA,
             _state.AccLpState);
@@ -866,9 +866,12 @@ public partial class VQF
     /// <summary>
     /// Calculates coefficients based on parameters and sampling rates.
     /// </summary>
+    /// <remarks>Invalid parameters are reported as the <c>parameters</c> argument of the constructor.</remarks>
     private void Setup()
     {
-        FilterCoeffs(Params.TauAcc, _coeffs.AccTs, _coeffs.AccLpB, _coeffs.AccLpA);
+        const string paramName = "parameters";
+        FilterCoeffs(Params.TauAcc, _coeffs.AccTs, _coeffs.AccLpB, _coeffs.AccLpA, paramName,
+            $"{nameof(VQFParams)}.{nameof(VQFParams.TauAcc)}");
 
         _coeffs.KMag = GainFromTau(Params.TauMag, _coeffs.MagTs);
 
@@ -883,8 +886,11 @@ public partial class VQF
         double pRest = Square(Params.BiasSigmaRest * 100.0);
         _coeffs.BiasRestW = Square(pRest) / _coeffs.BiasV + pRest;
 
-        FilterCoeffs(Params.RestFilterTau, _coeffs.GyrTs, _coeffs.RestGyrLpB, _coeffs.RestGyrLpA);
-        FilterCoeffs(Params.RestFilterTau, _coeffs.AccTs, _coeffs.RestAccLpB, _coeffs.RestAccLpA);
+        const string restFilterTau = $"{nameof(VQFParams)}.{nameof(VQFParams.RestFilterTau)}";
+        FilterCoeffs(Params.RestFilterTau, _coeffs.GyrTs, _coeffs.RestGyrLpB, _coeffs.RestGyrLpA, paramName,
+            restFilterTau);
+        FilterCoeffs(Params.RestFilterTau, _coeffs.AccTs, _coeffs.RestAccLpB, _coeffs.RestAccLpA, paramName,
+            restFilterTau);
 
         _coeffs.KMagRef = GainFromTau(Params.MagRefTau, _coeffs.MagTs);
         if (Params.MagCurrentTau > 0)

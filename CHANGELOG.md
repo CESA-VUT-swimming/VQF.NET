@@ -13,6 +13,13 @@ independent of the upstream [VQF](https://github.com/dlaidig/vqf) versions; each
 version.
 
 ## [Unreleased]
+### Changed
+- **Breaking:** the namespace and assembly are renamed from `Vqf` to `VqfNet`, as a namespace differing from the `VQF`
+  class only in case cannot be used from case-insensitive languages such as Visual Basic.
+- Invalid time constants are reported with the name of the actual argument (`tauAcc`, or `parameters` with the name of
+  the invalid `VQFParams` property in the message) instead of `tau`.
+- `OfflineVQF.Run` without magnetometer data no longer allocates unused buffers.
+- The NuGet package has an icon, copyright and release notes.
 
 ## [0.1.0] - 2026-12-20
 Ported upstream version: VQF 2.1.2

@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-namespace Vqf;
+namespace VqfNet;
 
 // Low-pass filter helpers (first-order filter gain and second-order Butterworth filter).
 public partial class VQF
@@ -41,9 +41,12 @@ public partial class VQF
     /// <param name="ts">sampling time in seconds</param>
     /// <param name="outB">output buffer for numerator coefficients (3 elements)</param>
     /// <param name="outA">output buffer for denominator coefficients without a0 = 1 (2 elements)</param>
-    internal static void FilterCoeffs(double tau, double ts, Span<double> outB, Span<double> outA)
+    /// <param name="tauParamName">parameter name reported if <paramref name="tau"/> is invalid</param>
+    /// <param name="tauName">name of the time constant used in the exception message</param>
+    internal static void FilterCoeffs(double tau, double ts, Span<double> outB, Span<double> outA,
+        string tauParamName = "tau", string tauName = "Time constant")
     {
-        ThrowHelper.ThrowIfNotPositive(tau, nameof(tau), "Time constant must be positive.");
+        ThrowHelper.ThrowIfNotPositive(tau, tauParamName, $"{tauName} must be positive.");
         ThrowHelper.ThrowIfNotPositive(ts, nameof(ts), "Sampling time must be positive.");
 
         // disable filter and use direct passthrough when tau < Ts/2 to avoid instability

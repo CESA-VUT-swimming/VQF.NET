@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-namespace Vqf.Tests;
+namespace VqfNet.Tests;
 
 [TestClass]
 public sealed class VQFTests
@@ -345,9 +345,26 @@ public sealed class VQFTests
     {
         var vqf = new VQF(0.01);
         VQFCoefficients coeffs = vqf.GetCoefficients();
-        _ = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => vqf.SetTauAcc(-1));
+        ArgumentOutOfRangeException e = Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => vqf.SetTauAcc(-1));
+        Assert.AreEqual("tauAcc", e.ParamName);
         Assert.AreEqual(3.0, vqf.Params.TauAcc);
         Assert.AreSequenceEqual(coeffs.AccLpB, vqf.GetCoefficients().AccLpB);
+    }
+
+    [TestMethod]
+    public void InvalidParamsAreReportedAsParameters()
+    {
+        foreach ((VQFParams parameters, string name) in new[]
+        {
+            (new VQFParams { TauAcc = 0 }, "VQFParams.TauAcc"),
+            (new VQFParams { RestFilterTau = double.NaN }, "VQFParams.RestFilterTau"),
+        })
+        {
+            ArgumentOutOfRangeException e = Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+                () => new VQF(parameters, 0.01));
+            Assert.AreEqual("parameters", e.ParamName);
+            Assert.Contains(name, e.Message);
+        }
     }
 
     [TestMethod]

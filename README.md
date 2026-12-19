@@ -18,8 +18,10 @@ paper:
 > D. Laidig and T. Seel. “VQF: Highly Accurate IMU Orientation Estimation with Bias Estimation and Magnetic Disturbance
 > Rejection.” Information Fusion 2023, 91, 187–204. [doi:10.1016/j.inffus.2022.10.014](https://doi.org/10.1016/j.inffus.2022.10.014)
 
-The current version is a port of VQF 2.1.2. The version numbers of VQF.NET follow [Semantic Versioning](https://semver.org)
-independently of the upstream versions; [CHANGELOG.md](CHANGELOG.md) states the ported upstream version of each release.
+The current version is a port of VQF 2.1.2. The version numbers of VQF.NET follow
+[Semantic Versioning](https://semver.org) independently of the upstream versions; the
+[changelog](https://github.com/CESA-VUT-swimming/VQF.NET/blob/main/CHANGELOG.md) states the ported upstream version of
+each release.
 
 This port is maintained separately from the upstream repository (see
 [dlaidig/vqf#42](https://github.com/dlaidig/vqf/pull/42)). Please report issues with the C# version here.
@@ -43,7 +45,7 @@ The following small program calculates the same values as the Python example in 
 
 ```csharp
 using System;
-using Vqf;
+using VqfNet;
 
 static void Run(bool basic)
 {
@@ -110,4 +112,4 @@ publishing.
 
 ## License
 
-MIT, see [LICENSES/MIT.txt](LICENSES/MIT.txt). VQF itself is © Daniel Laidig, the C# port is © Roman Ondráček.
+MIT, see [LICENSES/MIT.txt](https://github.com/CESA-VUT-swimming/VQF.NET/blob/main/LICENSES/MIT.txt). VQF itself is © Daniel Laidig, the C# port is © Roman Ondráček.

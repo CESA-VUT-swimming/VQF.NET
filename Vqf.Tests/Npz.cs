@@ -7,7 +7,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Vqf.Tests;
+namespace VqfNet.Tests;
 
 /// <summary>
 /// Minimal reader for NumPy .npz files (little-endian float32/float64/bool/int64 arrays).

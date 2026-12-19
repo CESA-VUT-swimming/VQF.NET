@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-namespace Vqf;
+namespace VqfNet;
 
 /// <summary>
 /// Coefficients used by the <see cref="VQF"/> class.

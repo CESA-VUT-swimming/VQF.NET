@@ -1,4 +1,8 @@
 version = 1
 SPDX-PackageName = "VQF.NET"
 SPDX-PackageDownloadLocation = "https://github.com/CESA-VUT-swimming/VQF.NET"
-annotations = []
+
+[[annotations]]
+path = "icon.png"
+SPDX-FileCopyrightText = "2026 Roman Ondráček <Roman.Ondracek@vutbr.cz>"
+SPDX-License-Identifier = "MIT"

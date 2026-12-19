@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-namespace Vqf;
+namespace VqfNet;
 
 /// <summary>
 /// Estimation results for every sample, returned by <see cref="VQF.UpdateBatch"/> and <see cref="OfflineVQF"/>.

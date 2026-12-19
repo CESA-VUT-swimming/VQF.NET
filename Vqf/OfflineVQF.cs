@@ -5,7 +5,7 @@
 
 using System.Runtime.InteropServices;
 
-namespace Vqf;
+namespace VqfNet;
 
 /// <summary>
 /// Offline variant of the Versatile Quaternion-based Filter for IMU Orientation Estimation.
@@ -59,10 +59,11 @@ public static class OfflineVQF
         Run(MemoryMarshal.Cast<Vector3D, double>(gyr), MemoryMarshal.Cast<Vector3D, double>(acc),
             MemoryMarshal.Cast<Vector3D, double>(mag), n, ts, parameters ?? new VQFParams(),
             MemoryMarshal.Cast<QuaternionD, double>(result.Quat6D.AsSpan()),
-            hasMag ? MemoryMarshal.Cast<QuaternionD, double>(result.Quat9D.AsSpan()) : new double[n * 4],
-            hasMag ? result.Delta : new double[n],
+            hasMag ? MemoryMarshal.Cast<QuaternionD, double>(result.Quat9D.AsSpan()) : default,
+            hasMag ? result.Delta.AsSpan() : default,
             MemoryMarshal.Cast<Vector3D, double>(result.Bias.AsSpan()),
             result.BiasSigma, result.RestDetected,
+            // magDist is also used as a buffer for the forward pass, so it is needed even without magnetometer
             hasMag ? result.MagDistDetected : new bool[n]);
         return result;
     }
@@ -182,11 +183,6 @@ public static class OfflineVQF
             {
                 VQF.QuatApplyDelta(quat6D.Slice(4 * i, 4), delta[i], quat9D.Slice(4 * i, 4));
             }
-        }
-        else
-        {
-            delta.Clear();
-            quat9D.Clear();
         }
     }
 

@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-namespace Vqf.Tests;
+namespace VqfNet.Tests;
 
 /// <summary>
 /// Access to the IMU test data and the reference data generated from the C++ implementation.

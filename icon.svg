@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Roman Ondráček <Roman.Ondracek@vutbr.cz>
+
+SPDX-License-Identifier: MIT
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="22" fill="#1b3a5c"/>
+  <!-- tilted body frame (x red, y green, z blue) around an orientation sphere -->
+  <circle cx="64" cy="58" r="34" fill="none" stroke="#ffffff" stroke-opacity="0.25" stroke-width="3"/>
+  <ellipse cx="64" cy="58" rx="34" ry="12" fill="none" stroke="#ffffff" stroke-opacity="0.25" stroke-width="3"
+           transform="rotate(-20 64 58)"/>
+  <g stroke-width="6" stroke-linecap="round">
+    <line x1="64" y1="58" x2="96" y2="70" stroke="#ff6b5a"/>
+    <line x1="64" y1="58" x2="40" y2="78" stroke="#5ad17a"/>
+    <line x1="64" y1="58" x2="70" y2="22" stroke="#5aa9ff"/>
+  </g>
+  <circle cx="64" cy="58" r="6" fill="#ffffff"/>
+  <text x="64" y="117" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="bold"
+        fill="#ffffff" text-anchor="middle">VQF</text>
+</svg>

@@ -3,7 +3,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-namespace Vqf;
+namespace VqfNet;
 
 // Quaternion and vector operations (quaternions are stored as [w, x, y, z]).
 public partial class VQF

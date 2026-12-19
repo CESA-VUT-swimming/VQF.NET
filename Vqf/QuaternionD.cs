@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: MIT
 
-namespace Vqf;
+namespace VqfNet;
 
 /// <summary>
 /// A quaternion [w, x, y, z] in double precision, e.g. an orientation estimate.

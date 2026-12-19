@@ -11,14 +11,20 @@ SPDX-License-Identifier: MIT
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <IsAotCompatible Condition="'$(TargetFramework)' == 'net10.0'">true</IsAotCompatible>
 
+    <AssemblyName>VqfNet</AssemblyName>
+    <RootNamespace>VqfNet</RootNamespace>
+
     <PackageId>VQF.NET</PackageId>
     <Version>0.1.0</Version>
     <Authors>Daniel Laidig;Roman Ondráček</Authors>
     <Description>A Versatile Quaternion-based Filter for IMU Orientation Estimation (pure C# port of VQF 2.1.2).</Description>
+    <Copyright>Copyright © 2021 Daniel Laidig, © 2026 Roman Ondráček</Copyright>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageProjectUrl>https://github.com/CESA-VUT-swimming/VQF.NET</PackageProjectUrl>
     <RepositoryUrl>https://github.com/CESA-VUT-swimming/VQF.NET</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageReleaseNotes>https://github.com/CESA-VUT-swimming/VQF.NET/blob/main/CHANGELOG.md</PackageReleaseNotes>
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
@@ -27,6 +33,7 @@ SPDX-License-Identifier: MIT
 
   <ItemGroup>
     <None Include="..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\icon.png" Pack="true" PackagePath="\" />
   </ItemGroup>
 
   <ItemGroup>

@@ -55,6 +55,48 @@ BASIC_CONFIGS = {
     'basicvqf_custom_tau': dict(params=dict(tauAcc=1.0, tauMag=2.0), mag=True),
 }
 
+# sample-wise updates via updateGyr/updateAcc/updateMag (must match SampleWiseConfigs in ImplementationComparisonTests.cs)
+# accEvery/magEvery: acc and mag are only updated every n-th sample (with accTs = accEvery*Ts and magTs = magEvery*Ts)
+# events: setter calls applied before the update of the given sample index
+SAMPLEWISE_CONFIGS = {
+    'multirate': dict(params={}, mag=True, accEvery=2, magEvery=4, events={}),
+    'setters': dict(params={}, mag='disturbed', accEvery=1, magEvery=1, events={
+        2000: [('setTauMag', 5.0), ('setRestDetectionThresholds', 3.0, 0.8)],
+        4000: [('setMotionBiasEstEnabled', False), ('setRestBiasEstEnabled', False),
+               ('setMagDistRejectionEnabled', False)],
+        6000: [('setMotionBiasEstEnabled', True), ('setRestBiasEstEnabled', True),
+               ('setMagDistRejectionEnabled', True)],
+        8000: [('setBiasEstimate', np.array([0.01, -0.02, 0.005]), 0.3), ('setMagRef', 50.0, 1.0)],
+        10000: [('setTauAcc', 2.0)],
+        12000: [('resetState',)],
+    }),
+}
+
+
+def runSampleWise(gyr, acc, mag, Ts, config):
+    """Runs the sample-wise updates and records all outputs after every sample."""
+    accEvery, magEvery = config['accEvery'], config['magEvery']
+    vqf = VQF(Ts, accEvery * Ts, magEvery * Ts, **config['params'])
+    keys = ['quat3D', 'quat6D', 'quat9D', 'delta', 'bias', 'biasSigma', 'restDetected', 'magDistDetected',
+            'relativeRestDeviations', 'magRefNorm', 'magRefDip']
+    res = {k: [] for k in keys}
+    for i in range(gyr.shape[0]):
+        for name, *args in config['events'].get(i, []):
+            getattr(vqf, name)(*args)
+        vqf.updateGyr(gyr[i])
+        if i % accEvery == 0:
+            vqf.updateAcc(acc[i])
+        if mag is not None and i % magEvery == 0:
+            vqf.updateMag(mag[i])
+        bias, sigma = vqf.getBiasEstimate()
+        for key, value in [('quat3D', vqf.getQuat3D()), ('quat6D', vqf.getQuat6D()), ('quat9D', vqf.getQuat9D()),
+                           ('delta', vqf.getDelta()), ('bias', bias), ('biasSigma', sigma),
+                           ('restDetected', vqf.getRestDetected()), ('magDistDetected', vqf.getMagDistDetected()),
+                           ('relativeRestDeviations', vqf.getRelativeRestDeviations()),
+                           ('magRefNorm', vqf.getMagRefNorm()), ('magRefDip', vqf.getMagRefDip())]:
+            res[key].append(np.atleast_1d(np.asarray(value, dtype=np.float64)))
+    return {k: np.concatenate(v) for k, v in res.items()}, vqf
+
 
 def disturbMag(mag):
     """Adds a synthetic magnetic disturbance that lasts longer than magMaxRejectionTime (see TestData.DisturbedMag)."""
@@ -92,6 +134,13 @@ def main():
 
         for key, value in res.items():
             out[f'{name}__{key}'] = np.asarray(value, dtype=np.float64)
+        for key, value in vqf.state.items():
+            out[f'{name}__state__{key}'] = np.atleast_1d(np.asarray(value, dtype=np.float64))
+
+    for name, config in SAMPLEWISE_CONFIGS.items():
+        res, vqf = runSampleWise(gyr, acc, selectMag(mag, config), Ts, config)
+        for key, value in res.items():
+            out[f'{name}__{key}'] = value
         for key, value in vqf.state.items():
             out[f'{name}__state__{key}'] = np.atleast_1d(np.asarray(value, dtype=np.float64))
 
