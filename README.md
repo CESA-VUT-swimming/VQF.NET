@@ -18,6 +18,9 @@ paper:
 > D. Laidig and T. Seel. “VQF: Highly Accurate IMU Orientation Estimation with Bias Estimation and Magnetic Disturbance
 > Rejection.” Information Fusion 2023, 91, 187–204. [doi:10.1016/j.inffus.2022.10.014](https://doi.org/10.1016/j.inffus.2022.10.014)
 
+The current version is a port of VQF 2.1.2. The version numbers of VQF.NET follow [Semantic Versioning](https://semver.org)
+independently of the upstream versions; [CHANGELOG.md](CHANGELOG.md) states the ported upstream version of each release.
+
 This port is maintained separately from the upstream repository (see
 [dlaidig/vqf#42](https://github.com/dlaidig/vqf/pull/42)). Please report issues with the C# version here.
 
@@ -101,8 +104,9 @@ been ported yet.
 
 ## Releasing
 
-Update `<Version>` in `Vqf/Vqf.csproj` and `CHANGELOG.md`, then push a tag `v<version>` (e.g. `v2.1.2`). The CI publishes
-the package to NuGet using trusted publishing.
+Update `<Version>` and the ported upstream version in `<Description>` in `Vqf/Vqf.csproj`, `README.md` and
+`CHANGELOG.md`, then push a tag `v<version>` (e.g. `v1.0.0`). The CI publishes the package to NuGet using trusted
+publishing.
 
 ## License
 

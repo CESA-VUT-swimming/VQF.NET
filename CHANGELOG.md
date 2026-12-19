@@ -8,9 +8,15 @@ SPDX-License-Identifier: MIT
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and the version numbers follow the ported upstream [VQF](https://github.com/dlaidig/vqf) version.
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version numbers are
+independent of the upstream [VQF](https://github.com/dlaidig/vqf) versions; each release states the ported upstream
+version.
 
 ## [Unreleased]
+
+## [1.0.0]
+Ported upstream version: VQF 2.1.2
+
 ### Added
 - Pure C# implementation of the full and offline version of VQF 2.1.2 (.NET Standard 2.0 and .NET 10), originally
   proposed in [dlaidig/vqf#42](https://github.com/dlaidig/vqf/pull/42).
