@@ -67,6 +67,14 @@ Run(true);
 
 For offline processing of a whole recording, use `OfflineVQF.Run(gyr, acc, mag, ts)` with arrays of `Vector3D`.
 
+## Installation
+
+The library is available on NuGet as [VQF.NET](https://www.nuget.org/packages/VQF.NET):
+
+```sh
+dotnet add package VQF.NET
+```
+
 ## Building
 
 Add a project reference to `Vqf/Vqf.csproj` or build a NuGet package:
@@ -90,6 +98,11 @@ dotnet test --solution Vqf.slnx
 
 When a new upstream version is released, update the submodule: the tests then fail for every C++ change that has not
 been ported yet.
+
+## Releasing
+
+Update `<Version>` in `Vqf/Vqf.csproj` and `CHANGELOG.md`, then push a tag `v<version>` (e.g. `v2.1.2`). The CI publishes
+the package to NuGet using trusted publishing.
 
 ## License
 

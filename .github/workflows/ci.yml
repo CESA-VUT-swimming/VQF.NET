@@ -6,6 +6,9 @@ name: C#
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 jobs:
   format:
     name: Check C# code style
@@ -94,4 +97,35 @@ jobs:
         if: matrix.os == 'ubuntu-24.04'
         with:
           name: nuget
-          path: artifacts/*.nupkg
+          path: |
+            artifacts/*.nupkg
+            artifacts/*.snupkg
+
+  publish:
+    name: Publish to NuGet
+    needs: [format, tests]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    environment: nuget
+    permissions:
+      id-token: write  # NuGet trusted publishing (OIDC)
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: nuget
+          path: artifacts
+
+      - name: Check that the tag matches the package version
+        run: |
+          expected="artifacts/VQF.NET.${GITHUB_REF_NAME#v}.nupkg"
+          ls artifacts
+          test -f "$expected" || { echo "::error::$expected not found, update <Version> in Vqf.csproj"; exit 1; }
+
+      - name: Log in to NuGet
+        id: login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      - name: Push to NuGet
+        run: dotnet nuget push "artifacts/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
