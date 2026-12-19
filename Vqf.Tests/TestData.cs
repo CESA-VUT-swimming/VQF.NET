@@ -52,7 +52,7 @@ internal static class TestData
     public static Dictionary<string, double[]> Reference => ReferenceData.Value
         ?? throw new AssertFailedException(
             $"{ReferenceFileName} not found. Generate it from the C++ implementation by running " +
-            "'python vqf/csharp/Vqf.Tests/generate_reference.py' (requires the vqf Python package) and rebuild.");
+            "'python Vqf.Tests/generate_reference.py' (requires the vqf Python package) and rebuild.");
 
     /// <summary>
     /// Flattens the batch results into row-major arrays with the same keys as the Python output.

@@ -220,13 +220,21 @@ public sealed class VQFTests
                 Assert.AreSequenceEqual(expected, (QuaternionD.FromSpan(a) * QuaternionD.FromSpan(b)).ToArray());
             }
             var q = QuaternionD.FromSpan(a);
-            Assert.AreEqual(new QuaternionD(a[0], -a[1], -a[2], -a[3]), q.Conjugate);
+            Assert.AreEqual(new QuaternionD(a[0], -a[1], -a[2], -a[3]), q.Conjugate());
             double[] rotated = new double[3];
             VQF.QuatRotate(a, [-1, 2, -3], rotated);
             Assert.AreSequenceEqual(rotated, q.Rotate(new Vector3D(-1, 2, -3)).ToArray());
         }
         Assert.AreEqual(new QuaternionD(1, 0, 0, 0), QuaternionD.Identity);
-        Assert.AreEqual(5.0, new Vector3D(3, 0, 4).Norm);
+        Assert.AreEqual(5.0, new Vector3D(3, 0, 4).Norm());
+    }
+
+    [TestMethod]
+    public void ValueTypesToString()
+    {
+        // regression test: a property of the record's own type made ToString() recurse infinitely (stack overflow)
+        Assert.AreEqual("QuaternionD { W = 1, X = 0, Y = 2, Z = 3 }", new QuaternionD(1, 0, 2, 3).ToString());
+        Assert.AreEqual("Vector3D { X = 3, Y = 0, Z = 4 }", new Vector3D(3, 0, 4).ToString());
     }
 
     [TestMethod]

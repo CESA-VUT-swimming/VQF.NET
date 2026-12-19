@@ -19,8 +19,8 @@ public readonly record struct QuaternionD(double W, double X, double Y, double Z
     /// <summary>The identity quaternion [1, 0, 0, 0].</summary>
     public static QuaternionD Identity => new(1, 0, 0, 0);
 
-    /// <summary>The conjugate quaternion [w, -x, -y, -z].</summary>
-    public QuaternionD Conjugate => new(W, -X, -Y, -Z);
+    /// <summary>Returns the conjugate quaternion [w, -x, -y, -z].</summary>
+    public QuaternionD Conjugate() => new(W, -X, -Y, -Z);
 
     /// <summary>
     /// Quaternion multiplication (Hamilton product).

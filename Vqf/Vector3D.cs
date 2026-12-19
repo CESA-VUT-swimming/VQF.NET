@@ -15,8 +15,8 @@ public readonly record struct Vector3D(double X, double Y, double Z)
     /// <summary>The zero vector.</summary>
     public static Vector3D Zero => default;
 
-    /// <summary>Euclidean norm of the vector.</summary>
-    public double Norm => Math.Sqrt((X * X) + (Y * Y) + (Z * Z));
+    /// <summary>Returns the Euclidean norm of the vector.</summary>
+    public double Norm() => Math.Sqrt((X * X) + (Y * Y) + (Z * Z));
 
     /// <summary>
     /// Creates a vector from the first three elements of a span.
