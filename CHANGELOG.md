@@ -14,7 +14,7 @@ version.
 
 ## [Unreleased]
 
-## [1.0.0]
+## [0.1.0] - 2026-12-20
 Ported upstream version: VQF 2.1.2
 
 ### Added

@@ -12,7 +12,7 @@ SPDX-License-Identifier: MIT
     <IsAotCompatible Condition="'$(TargetFramework)' == 'net10.0'">true</IsAotCompatible>
 
     <PackageId>VQF.NET</PackageId>
-    <Version>1.0.0</Version>
+    <Version>0.1.0</Version>
     <Authors>Daniel Laidig;Roman Ondráček</Authors>
     <Description>A Versatile Quaternion-based Filter for IMU Orientation Estimation (pure C# port of VQF 2.1.2).</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
