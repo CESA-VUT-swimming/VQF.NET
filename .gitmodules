@@ -1,0 +1,3 @@
+[submodule "external/vqf"]
+	path = external/vqf
+	url = https://github.com/dlaidig/vqf.git

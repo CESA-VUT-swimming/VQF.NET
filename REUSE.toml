@@ -1,0 +1,4 @@
+version = 1
+SPDX-PackageName = "VQF.NET"
+SPDX-PackageDownloadLocation = "https://github.com/CESA-VUT-swimming/VQF.NET"
+annotations = []

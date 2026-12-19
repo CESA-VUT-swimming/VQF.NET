@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2026 Roman Ondráček <Roman.Ondracek@vutbr.cz>
+#
+# SPDX-License-Identifier: MIT
+
+/.idea/
+*/bin/
+*/obj/
+TestResults/
+/artifacts/
+/Vqf.Tests/reference_data.npz

@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2026 Roman Ondráček <Roman.Ondracek@vutbr.cz>
+#
+# SPDX-License-Identifier: MIT
+
+version: 2
+updates:
+  # new upstream VQF versions: the CI then shows which C++ changes still have to be ported
+  - package-ecosystem: gitsubmodule
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: monthly
