@@ -26,11 +26,15 @@ namespace VqfNet;
 /// processing, i.e. future samples are used to calculate the current estimate. All data must have the same sampling
 /// rate.
 /// </para>
+/// <para>
+/// The methods of this class do not keep any state and can be called from multiple threads at the same time.
+/// </para>
 /// </remarks>
 public static class OfflineVQF
 {
     /// <summary>
-    /// Runs the offline orientation estimation with magnetometer data (9D).
+    /// Runs the offline orientation estimation with magnetometer data (9D), or without if <paramref name="mag"/> is
+    /// empty.
     /// </summary>
     /// <param name="gyr">gyroscope measurements in rad/s</param>
     /// <param name="acc">accelerometer measurements in m/s² (same length as <paramref name="gyr"/>)</param>
@@ -39,14 +43,19 @@ public static class OfflineVQF
     /// <param name="ts">sampling time in seconds</param>
     /// <param name="parameters">parameters (null to use the default parameters)</param>
     /// <returns>
-    /// the estimation results for every sample; if <paramref name="mag"/> is empty, <see cref="VQFBatchResult.Quat9D"/>,
-    /// <see cref="VQFBatchResult.Delta"/> and <see cref="VQFBatchResult.MagDistDetected"/> are null
+    /// the estimation results for every sample; if <paramref name="mag"/> is empty, the 9D outputs are null (see
+    /// <see cref="VQFBatchResult.HasMagnetometer"/>)
     /// </returns>
+    /// <exception cref="ArgumentException">the inputs have different lengths</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ts"/> is not positive and finite, or
+    /// <paramref name="parameters"/> contains an invalid value</exception>
     public static VQFBatchResult Run(ReadOnlySpan<Vector3D> gyr, ReadOnlySpan<Vector3D> acc,
         ReadOnlySpan<Vector3D> mag, double ts, VQFParams? parameters = null)
     {
         ThrowHelper.ValidateBatchArguments(gyr, acc, mag);
-        ThrowHelper.ThrowIfNotPositive(ts, nameof(ts), "Sampling time must be positive.");
+        ThrowHelper.ValidateSamplingTime(ts, nameof(ts));
+        parameters ??= new VQFParams();
+        parameters.Validate(nameof(parameters));
         int n = gyr.Length;
         bool hasMag = !mag.IsEmpty;
         var result = VQFBatchResult.Allocate(n, hasMag);
@@ -57,7 +66,7 @@ public static class OfflineVQF
 
         // the algorithm works on flat [x0, y0, z0, x1, ...] buffers, reinterpret the vectors without copying
         Run(MemoryMarshal.Cast<Vector3D, double>(gyr), MemoryMarshal.Cast<Vector3D, double>(acc),
-            MemoryMarshal.Cast<Vector3D, double>(mag), n, ts, parameters ?? new VQFParams(),
+            MemoryMarshal.Cast<Vector3D, double>(mag), n, ts, parameters,
             MemoryMarshal.Cast<QuaternionD, double>(result.Quat6D.AsSpan()),
             hasMag ? MemoryMarshal.Cast<QuaternionD, double>(result.Quat9D.AsSpan()) : default,
             hasMag ? result.Delta.AsSpan() : default,
@@ -75,6 +84,9 @@ public static class OfflineVQF
     /// <param name="ts">sampling time in seconds</param>
     /// <param name="parameters">parameters (null to use the default parameters)</param>
     /// <returns>the estimation results for every sample (without the 9D outputs)</returns>
+    /// <exception cref="ArgumentException">the inputs have different lengths</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ts"/> is not positive and finite, or
+    /// <paramref name="parameters"/> contains an invalid value</exception>
     public static VQFBatchResult Run(ReadOnlySpan<Vector3D> gyr, ReadOnlySpan<Vector3D> acc, double ts,
         VQFParams? parameters = null) => Run(gyr, acc, [], ts, parameters);
 
@@ -85,7 +97,7 @@ public static class OfflineVQF
         bool hasMag = !mag.IsEmpty;
 
         // run real-time VQF implementation in forward direction
-        var vqf = new VQF(parameters, ts);
+        var vqf = new VQF(ts, parameters);
         double[] biasPInv1 = new double[n * 9];
         for (int i = 0; i < n; i++)
         {

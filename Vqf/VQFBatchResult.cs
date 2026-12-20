@@ -2,10 +2,13 @@
 //
 // SPDX-License-Identifier: MIT
 
+using System.Diagnostics.CodeAnalysis;
+
 namespace VqfNet;
 
 /// <summary>
-/// Estimation results for every sample, returned by <see cref="VQF.UpdateBatch"/> and <see cref="OfflineVQF"/>.
+/// Estimation results for every sample, returned by the <c>UpdateBatch</c> methods of <see cref="VQF"/> and by
+/// <see cref="OfflineVQF"/>.
 /// </summary>
 public sealed class VQFBatchResult
 {
@@ -19,6 +22,13 @@ public sealed class VQFBatchResult
         RestDetected = new bool[n];
         MagDistDetected = hasMag ? new bool[n] : null;
     }
+
+    /// <summary>
+    /// True if magnetometer data was used, i.e. if <see cref="Quat9D"/>, <see cref="Delta"/> and
+    /// <see cref="MagDistDetected"/> are not null.
+    /// </summary>
+    [MemberNotNullWhen(true, nameof(Quat9D), nameof(Delta), nameof(MagDistDetected))]
+    public bool HasMagnetometer => Quat9D is not null;
 
     /// <summary>6D (magnetometer-free) orientation quaternions.</summary>
     public QuaternionD[] Quat6D { get; }

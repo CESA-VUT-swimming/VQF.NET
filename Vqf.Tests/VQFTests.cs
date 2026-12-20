@@ -2,6 +2,8 @@
 //
 // SPDX-License-Identifier: MIT
 
+using System.Runtime.InteropServices;
+
 namespace VqfNet.Tests;
 
 [TestClass]
@@ -313,12 +315,96 @@ public sealed class VQFTests
     }
 
     [TestMethod]
-    public void SetStateRejectsInvalidLayout()
+    public void ParamsConstructorMatchesInitializer()
+    {
+        Assert.AreEqual(new VQFParams(), new VQFParams(tauAcc: null));
+        Assert.AreEqual(
+            new VQFParams { TauAcc = 1.0, MagDistRejectionEnabled = false, MagRejectionFactor = 3.0 },
+            new VQFParams(tauAcc: 1.0, magDistRejectionEnabled: false, magRejectionFactor: 3.0));
+    }
+
+    [TestMethod]
+    public void InvalidSamplingTimesThrow()
+    {
+        foreach (Action create in new Action[]
+        {
+            () => _ = new VQF(double.PositiveInfinity),
+            () => _ = new VQF(double.NaN),
+            () => _ = new VQF(-0.01),
+            () => _ = new VQF(0.01, 0.0, null),
+            () => _ = new VQF(0.01, null, double.NaN),
+            () => _ = new VQF(0.01, -1.0, -1.0),
+            () => _ = OfflineVQF.Run(new Vector3D[2], new Vector3D[2], double.PositiveInfinity),
+        })
+        {
+            _ = Assert.ThrowsExactly<ArgumentOutOfRangeException>(create);
+        }
+    }
+
+    [TestMethod]
+    public void SettersRejectInvalidValues()
     {
         var vqf = new VQF(0.01);
-        VQFState state = vqf.GetState();
-        typeof(VQFState).GetProperty(nameof(VQFState.BiasP))!.SetValue(state, new double[3]);
-        _ = Assert.ThrowsExactly<ArgumentException>(() => vqf.SetState(state));
+        VQFParams parameters = vqf.Params;
+        vqf.SetBiasEstimate(new Vector3D(0.01, 0.02, 0.03), 0.001);
+        Vector3D bias = vqf.BiasEstimate;
+        double sigma = vqf.BiasSigma;
+
+        Assert.AreEqual("tauAcc", Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            () => vqf.SetTauAcc(double.PositiveInfinity)).ParamName);
+        Assert.AreEqual("tauMag", Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            () => vqf.SetTauMag(double.NaN)).ParamName);
+        Assert.AreEqual("thGyr", Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            () => vqf.SetRestDetectionThresholds(double.NaN, 0.5)).ParamName);
+        Assert.AreEqual("thAcc", Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            () => vqf.SetRestDetectionThresholds(2.0, -1.0)).ParamName);
+        Assert.AreEqual("norm", Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            () => vqf.SetMagRef(-1.0, 0.0)).ParamName);
+        Assert.AreEqual("dip", Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            () => vqf.SetMagRef(50.0, double.NaN)).ParamName);
+        Assert.AreEqual("bias", Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            () => vqf.SetBiasEstimate(new Vector3D(0, double.NaN, 0))).ParamName);
+        Assert.AreEqual("sigma", Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+            () => vqf.SetBiasEstimate(Vector3D.Zero, 0.0)).ParamName);
+
+        // nothing has been changed by the rejected calls
+        Assert.AreEqual(parameters, vqf.Params);
+        Assert.AreEqual(bias, vqf.BiasEstimate);
+        Assert.AreEqual(sigma, vqf.BiasSigma);
+        Assert.AreEqual(0.0, vqf.MagRefNorm);
+
+        // negative time constants disable the corresponding updates as in the C++ implementation
+        vqf.SetTauMag(-1.0);
+        Assert.AreEqual(0.0, vqf.GetCoefficients().KMag);
+    }
+
+    [TestMethod]
+    public void HasMagnetometer()
+    {
+        var vqf = new VQF(0.01);
+        VQFBatchResult with = vqf.UpdateBatch(new Vector3D[2], new Vector3D[2], new Vector3D[2]);
+        Assert.IsTrue(with.HasMagnetometer);
+        Assert.HasCount(2, with.Quat9D);
+        VQFBatchResult without = vqf.UpdateBatch(new Vector3D[2], new Vector3D[2]);
+        Assert.IsFalse(without.HasMagnetometer);
+        Assert.IsNull(without.Quat9D);
+        Assert.IsFalse(OfflineVQF.Run(new Vector3D[2], new Vector3D[2], 0.01).HasMagnetometer);
+    }
+
+    /// <summary>
+    /// OfflineVQF reinterprets arrays of the value types as arrays of doubles, which relies on their layout.
+    /// </summary>
+    [TestMethod]
+    public void ValueTypeLayout()
+    {
+        Assert.AreEqual(3 * sizeof(double), Marshal.SizeOf<Vector3D>());
+        Assert.AreEqual(4 * sizeof(double), Marshal.SizeOf<QuaternionD>());
+        Assert.AreSequenceEqual(
+            [1, 2, 3, 4, 5, 6],
+            MemoryMarshal.Cast<Vector3D, double>([new Vector3D(1, 2, 3), new Vector3D(4, 5, 6)]).ToArray());
+        Assert.AreSequenceEqual(
+            [1, 2, 3, 4],
+            MemoryMarshal.Cast<QuaternionD, double>([new QuaternionD(1, 2, 3, 4)]).ToArray());
     }
 
     [TestMethod]
@@ -332,7 +418,7 @@ public sealed class VQFTests
     public void ParamsAreImmutableAndSettersUpdateThem()
     {
         var parameters = new VQFParams { TauAcc = 1.5 };
-        var vqf = new VQF(parameters, 0.01);
+        var vqf = new VQF(0.01, parameters);
         Assert.AreEqual(1.5, vqf.Params.TauAcc);
         vqf.SetTauAcc(2);
         Assert.AreEqual(2.0, vqf.Params.TauAcc);
@@ -358,13 +444,24 @@ public sealed class VQFTests
         {
             (new VQFParams { TauAcc = 0 }, "VQFParams.TauAcc"),
             (new VQFParams { RestFilterTau = double.NaN }, "VQFParams.RestFilterTau"),
+            (new VQFParams { TauMag = double.NaN }, "VQFParams.TauMag"),
+            (new VQFParams { BiasForgettingTime = 0 }, "VQFParams.BiasForgettingTime"),
+            (new VQFParams { BiasSigmaInit = -1 }, "VQFParams.BiasSigmaInit"),
+            (new VQFParams { RestThGyr = double.NaN }, "VQFParams.RestThGyr"),
+            (new VQFParams { MagNewTime = double.PositiveInfinity }, "VQFParams.MagNewTime"),
         })
         {
             ArgumentOutOfRangeException e = Assert.ThrowsExactly<ArgumentOutOfRangeException>(
-                () => new VQF(parameters, 0.01));
+                () => new VQF(0.01, parameters));
             Assert.AreEqual("parameters", e.ParamName);
             Assert.Contains(name, e.Message);
+            e = Assert.ThrowsExactly<ArgumentOutOfRangeException>(
+                () => OfflineVQF.Run(new Vector3D[2], new Vector3D[2], 0.01, parameters));
+            Assert.AreEqual("parameters", e.ParamName);
         }
+
+        // negative time constants are valid and disable the corresponding filters/updates (as in C++)
+        _ = new VQF(0.01, new VQFParams { TauMag = -1, MagCurrentTau = -1, MagRefTau = -1 });
     }
 
     [TestMethod]

@@ -41,17 +41,58 @@ internal static class ThrowHelper
         }
         if (!mag.IsEmpty && mag.Length != gyr.Length)
         {
-            throw new ArgumentException("Magnetometer data must be empty or have the same length as the gyroscope data.",
-                nameof(mag));
+            throw new ArgumentException(
+                "Magnetometer data must be empty or have the same length as the gyroscope data.", nameof(mag));
         }
     }
 
-    public static void ThrowIfNotPositive(double value, string paramName, string message)
+    /// <summary>
+    /// Throws if the value is not positive and finite (rejects zero, negative values, NaN and infinity).
+    /// </summary>
+    public static void ThrowIfNotPositiveFinite(double value, string paramName, string message)
     {
-        // written as !(value > 0) so that NaN is rejected as well
-        if (!(value > 0))
+        if (!(value > 0) || double.IsInfinity(value))
         {
             throw new ArgumentOutOfRangeException(paramName, value, message);
         }
     }
+
+    /// <summary>
+    /// Throws if the value is negative or not finite (rejects negative values, NaN and infinity).
+    /// </summary>
+    public static void ThrowIfNegativeOrNotFinite(double value, string paramName, string message)
+    {
+        if (!(value >= 0) || double.IsInfinity(value))
+        {
+            throw new ArgumentOutOfRangeException(paramName, value, message);
+        }
+    }
+
+    /// <summary>
+    /// Throws if the value is not finite (rejects NaN and infinity).
+    /// </summary>
+    public static void ThrowIfNotFinite(double value, string paramName, string message)
+    {
+        if (double.IsNaN(value) || double.IsInfinity(value))
+        {
+            throw new ArgumentOutOfRangeException(paramName, value, message);
+        }
+    }
+
+    /// <summary>
+    /// Throws if the value is NaN.
+    /// </summary>
+    public static void ThrowIfNaN(double value, string paramName, string message)
+    {
+        if (double.IsNaN(value))
+        {
+            throw new ArgumentOutOfRangeException(paramName, value, message);
+        }
+    }
+
+    /// <summary>
+    /// Validates a sampling time (positive and finite).
+    /// </summary>
+    public static void ValidateSamplingTime(double ts, string paramName) =>
+        ThrowIfNotPositiveFinite(ts, paramName, "Sampling time must be positive and finite.");
 }

@@ -102,7 +102,7 @@ public sealed class ImplementationComparisonTests
     public void UpdateBatchMatchesCpp(string name)
     {
         (Func<VQFParams, VQFParams> configure, MagInput magInput, double? setTauAcc) = Configs[name];
-        var vqf = new VQF(configure(new VQFParams()), TestData.Ts);
+        var vqf = new VQF(TestData.Ts, configure(new VQFParams()));
 
         Vector3D[] gyr = TestData.Gyr;
         Vector3D[] acc = TestData.Acc;
@@ -212,7 +212,7 @@ public sealed class ImplementationComparisonTests
         });
         Vector3D[]? mag = SelectMag(magInput);
         Dictionary<string, double[]> result = TestData.Flatten(
-            new VQF(parameters, TestData.Ts).UpdateBatch(TestData.Gyr, TestData.Acc, mag));
+            new VQF(TestData.Ts, parameters).UpdateBatch(TestData.Gyr, TestData.Acc, mag));
 
         string[] keys = mag is null ? ["quat6D"] : ["quat6D", "quat9D", "delta"];
         AssertSameKeys(ReferenceOutputKeys(name), keys, $"{name}: outputs");

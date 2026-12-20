@@ -14,6 +14,13 @@ namespace VqfNet;
 /// </remarks>
 public sealed class VQFCoefficients
 {
+    /// <summary>
+    /// Creates zero-initialized coefficients; use <see cref="VQF.GetCoefficients"/> to obtain the coefficients.
+    /// </summary>
+    internal VQFCoefficients()
+    {
+    }
+
     /// <summary>Sampling time of the gyroscope measurements (in seconds).</summary>
     public double GyrTs { get; internal set; }
 

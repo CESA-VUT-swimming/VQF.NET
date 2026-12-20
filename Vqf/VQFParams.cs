@@ -10,11 +10,18 @@ namespace VqfNet;
 /// <remarks>
 /// <para>
 /// A newly created instance contains the default values of all parameters. The parameters are immutable; use an
-/// object initializer (<c>new VQFParams { TauAcc = 1.0 }</c>) or a <c>with</c> expression to set them. The parameters
-/// <see cref="MotionBiasEstEnabled"/>, <see cref="RestBiasEstEnabled"/>, and <see cref="MagDistRejectionEnabled"/>
-/// can be used to enable/disable the main features of the VQF algorithm. The time constants <see cref="TauAcc"/>
-/// and <see cref="TauMag"/> can be tuned to change the trust on the accelerometer and magnetometer measurements,
-/// respectively. The remaining parameters influence bias estimation and magnetometer rejection.
+/// object initializer (<c>new VQFParams { TauAcc = 1.0 }</c>), a <c>with</c> expression, or the constructor with
+/// named arguments (<c>new VQFParams(tauAcc: 1.0)</c>, also usable from C# versions before 9) to set them. The
+/// parameters <see cref="MotionBiasEstEnabled"/>, <see cref="RestBiasEstEnabled"/>, and
+/// <see cref="MagDistRejectionEnabled"/> can be used to enable/disable the main features of the VQF algorithm. The
+/// time constants <see cref="TauAcc"/> and <see cref="TauMag"/> can be tuned to change the trust on the accelerometer
+/// and magnetometer measurements, respectively. The remaining parameters influence bias estimation and magnetometer
+/// rejection.
+/// </para>
+/// <para>
+/// Invalid values (e.g. NaN, infinite or negative values where they are not meaningful) are rejected with an
+/// <see cref="ArgumentOutOfRangeException"/> when the parameters are passed to <see cref="VQF"/> or
+/// <see cref="OfflineVQF"/>.
 /// </para>
 /// </remarks>
 public sealed record VQFParams
@@ -35,7 +42,8 @@ public sealed record VQFParams
     /// <remarks>
     /// Small values imply trust on the magnetometer measurements, while large values imply trust on the gyroscope
     /// measurements. The time constant corresponds to the cutoff frequency f_c = 1 / (2π τ_mag) of the first-order
-    /// low-pass filter for the heading correction. Default value: 9.0 s.
+    /// low-pass filter for the heading correction. Set to a negative value to disable the magnetometer-based heading
+    /// correction or to 0 to apply it without filtering. Must not be NaN. Default value: 9.0 s.
     /// </remarks>
     public double TauMag { get; init; } = 9.0;
 
@@ -152,14 +160,15 @@ public sealed record VQFParams
     /// <remarks>
     /// This (very fast) low-pass filter is intended to provide additional robustness when the magnetometer
     /// measurements are noisy or not sampled perfectly in sync with the gyroscope measurements. Set to -1 to
-    /// disable the low-pass filter and directly use the magnetometer measurements. Default value: 0.05 s.
+    /// disable the low-pass filter and directly use the magnetometer measurements. Must not be NaN. Default value:
+    /// 0.05 s.
     /// </remarks>
     public double MagCurrentTau { get; init; } = 0.05;
 
     /// <summary>
     /// Time constant for the adjustment of the magnetic field reference (in seconds).
-    /// This adjustment allows the reference estimate to converge to the observed undisturbed field.
-    /// Default value: 20.0 s.
+    /// This adjustment allows the reference estimate to converge to the observed undisturbed field. Set to a negative
+    /// value to disable the adjustment. Must not be NaN. Default value: 20.0 s.
     /// </summary>
     public double MagRefTau { get; init; } = 20.0;
 
@@ -227,4 +236,150 @@ public sealed record VQFParams
     /// performed for up to <see cref="MagMaxRejectionTime"/> again. Default value: 2.0.
     /// </remarks>
     public double MagRejectionFactor { get; init; } = 2.0;
+
+    /// <summary>
+    /// Creates parameters with the default values.
+    /// </summary>
+    public VQFParams()
+    {
+    }
+
+    /// <summary>
+    /// Creates parameters with the given values; parameters that are not given (null) keep their default values.
+    /// </summary>
+    /// <remarks>
+    /// This constructor is intended for named arguments (<c>new VQFParams(tauAcc: 1.0)</c>) and can also be used from
+    /// C# versions before 9 (e.g. in .NET Framework projects), which do not support init-only properties.
+    /// </remarks>
+    /// <param name="tauAcc"><see cref="TauAcc"/></param>
+    /// <param name="tauMag"><see cref="TauMag"/></param>
+    /// <param name="motionBiasEstEnabled"><see cref="MotionBiasEstEnabled"/></param>
+    /// <param name="restBiasEstEnabled"><see cref="RestBiasEstEnabled"/></param>
+    /// <param name="magDistRejectionEnabled"><see cref="MagDistRejectionEnabled"/></param>
+    /// <param name="biasSigmaInit"><see cref="BiasSigmaInit"/></param>
+    /// <param name="biasForgettingTime"><see cref="BiasForgettingTime"/></param>
+    /// <param name="biasClip"><see cref="BiasClip"/></param>
+    /// <param name="biasSigmaMotion"><see cref="BiasSigmaMotion"/></param>
+    /// <param name="biasVerticalForgettingFactor"><see cref="BiasVerticalForgettingFactor"/></param>
+    /// <param name="biasSigmaRest"><see cref="BiasSigmaRest"/></param>
+    /// <param name="restMinT"><see cref="RestMinT"/></param>
+    /// <param name="restFilterTau"><see cref="RestFilterTau"/></param>
+    /// <param name="restThGyr"><see cref="RestThGyr"/></param>
+    /// <param name="restThAcc"><see cref="RestThAcc"/></param>
+    /// <param name="magCurrentTau"><see cref="MagCurrentTau"/></param>
+    /// <param name="magRefTau"><see cref="MagRefTau"/></param>
+    /// <param name="magNormTh"><see cref="MagNormTh"/></param>
+    /// <param name="magDipTh"><see cref="MagDipTh"/></param>
+    /// <param name="magNewTime"><see cref="MagNewTime"/></param>
+    /// <param name="magNewFirstTime"><see cref="MagNewFirstTime"/></param>
+    /// <param name="magNewMinGyr"><see cref="MagNewMinGyr"/></param>
+    /// <param name="magMinUndisturbedTime"><see cref="MagMinUndisturbedTime"/></param>
+    /// <param name="magMaxRejectionTime"><see cref="MagMaxRejectionTime"/></param>
+    /// <param name="magRejectionFactor"><see cref="MagRejectionFactor"/></param>
+    public VQFParams(
+        double? tauAcc = null,
+        double? tauMag = null,
+        bool? motionBiasEstEnabled = null,
+        bool? restBiasEstEnabled = null,
+        bool? magDistRejectionEnabled = null,
+        double? biasSigmaInit = null,
+        double? biasForgettingTime = null,
+        double? biasClip = null,
+        double? biasSigmaMotion = null,
+        double? biasVerticalForgettingFactor = null,
+        double? biasSigmaRest = null,
+        double? restMinT = null,
+        double? restFilterTau = null,
+        double? restThGyr = null,
+        double? restThAcc = null,
+        double? magCurrentTau = null,
+        double? magRefTau = null,
+        double? magNormTh = null,
+        double? magDipTh = null,
+        double? magNewTime = null,
+        double? magNewFirstTime = null,
+        double? magNewMinGyr = null,
+        double? magMinUndisturbedTime = null,
+        double? magMaxRejectionTime = null,
+        double? magRejectionFactor = null)
+    {
+        TauAcc = tauAcc ?? TauAcc;
+        TauMag = tauMag ?? TauMag;
+        MotionBiasEstEnabled = motionBiasEstEnabled ?? MotionBiasEstEnabled;
+        RestBiasEstEnabled = restBiasEstEnabled ?? RestBiasEstEnabled;
+        MagDistRejectionEnabled = magDistRejectionEnabled ?? MagDistRejectionEnabled;
+        BiasSigmaInit = biasSigmaInit ?? BiasSigmaInit;
+        BiasForgettingTime = biasForgettingTime ?? BiasForgettingTime;
+        BiasClip = biasClip ?? BiasClip;
+        BiasSigmaMotion = biasSigmaMotion ?? BiasSigmaMotion;
+        BiasVerticalForgettingFactor = biasVerticalForgettingFactor ?? BiasVerticalForgettingFactor;
+        BiasSigmaRest = biasSigmaRest ?? BiasSigmaRest;
+        RestMinT = restMinT ?? RestMinT;
+        RestFilterTau = restFilterTau ?? RestFilterTau;
+        RestThGyr = restThGyr ?? RestThGyr;
+        RestThAcc = restThAcc ?? RestThAcc;
+        MagCurrentTau = magCurrentTau ?? MagCurrentTau;
+        MagRefTau = magRefTau ?? MagRefTau;
+        MagNormTh = magNormTh ?? MagNormTh;
+        MagDipTh = magDipTh ?? MagDipTh;
+        MagNewTime = magNewTime ?? MagNewTime;
+        MagNewFirstTime = magNewFirstTime ?? MagNewFirstTime;
+        MagNewMinGyr = magNewMinGyr ?? MagNewMinGyr;
+        MagMinUndisturbedTime = magMinUndisturbedTime ?? MagMinUndisturbedTime;
+        MagMaxRejectionTime = magMaxRejectionTime ?? MagMaxRejectionTime;
+        MagRejectionFactor = magRejectionFactor ?? MagRejectionFactor;
+    }
+
+    /// <summary>
+    /// Validates the parameters.
+    /// </summary>
+    /// <param name="paramName">name of the argument reported in the exception</param>
+    /// <exception cref="ArgumentOutOfRangeException">a parameter has an invalid value</exception>
+    internal void Validate(string paramName)
+    {
+        ThrowHelper.ThrowIfNotPositiveFinite(TauAcc, paramName,
+            $"{nameof(VQFParams)}.{nameof(TauAcc)} must be positive and finite.");
+        ThrowHelper.ThrowIfNaN(TauMag, paramName,
+            $"{nameof(VQFParams)}.{nameof(TauMag)} must not be NaN.");
+        ThrowHelper.ThrowIfNegativeOrNotFinite(BiasSigmaInit, paramName,
+            $"{nameof(VQFParams)}.{nameof(BiasSigmaInit)} must be non-negative and finite.");
+        ThrowHelper.ThrowIfNotPositiveFinite(BiasForgettingTime, paramName,
+            $"{nameof(VQFParams)}.{nameof(BiasForgettingTime)} must be positive and finite.");
+        ThrowHelper.ThrowIfNegativeOrNotFinite(BiasClip, paramName,
+            $"{nameof(VQFParams)}.{nameof(BiasClip)} must be non-negative and finite.");
+        ThrowHelper.ThrowIfNegativeOrNotFinite(BiasSigmaMotion, paramName,
+            $"{nameof(VQFParams)}.{nameof(BiasSigmaMotion)} must be non-negative and finite.");
+        ThrowHelper.ThrowIfNegativeOrNotFinite(BiasVerticalForgettingFactor, paramName,
+            $"{nameof(VQFParams)}.{nameof(BiasVerticalForgettingFactor)} must be non-negative and finite.");
+        ThrowHelper.ThrowIfNegativeOrNotFinite(BiasSigmaRest, paramName,
+            $"{nameof(VQFParams)}.{nameof(BiasSigmaRest)} must be non-negative and finite.");
+        ThrowHelper.ThrowIfNegativeOrNotFinite(RestMinT, paramName,
+            $"{nameof(VQFParams)}.{nameof(RestMinT)} must be non-negative and finite.");
+        ThrowHelper.ThrowIfNotPositiveFinite(RestFilterTau, paramName,
+            $"{nameof(VQFParams)}.{nameof(RestFilterTau)} must be positive and finite.");
+        ThrowHelper.ThrowIfNegativeOrNotFinite(RestThGyr, paramName,
+            $"{nameof(VQFParams)}.{nameof(RestThGyr)} must be non-negative and finite.");
+        ThrowHelper.ThrowIfNegativeOrNotFinite(RestThAcc, paramName,
+            $"{nameof(VQFParams)}.{nameof(RestThAcc)} must be non-negative and finite.");
+        ThrowHelper.ThrowIfNaN(MagCurrentTau, paramName,
+            $"{nameof(VQFParams)}.{nameof(MagCurrentTau)} must not be NaN.");
+        ThrowHelper.ThrowIfNaN(MagRefTau, paramName,
+            $"{nameof(VQFParams)}.{nameof(MagRefTau)} must not be NaN.");
+        ThrowHelper.ThrowIfNegativeOrNotFinite(MagNormTh, paramName,
+            $"{nameof(VQFParams)}.{nameof(MagNormTh)} must be non-negative and finite.");
+        ThrowHelper.ThrowIfNegativeOrNotFinite(MagDipTh, paramName,
+            $"{nameof(VQFParams)}.{nameof(MagDipTh)} must be non-negative and finite.");
+        ThrowHelper.ThrowIfNegativeOrNotFinite(MagNewTime, paramName,
+            $"{nameof(VQFParams)}.{nameof(MagNewTime)} must be non-negative and finite.");
+        ThrowHelper.ThrowIfNegativeOrNotFinite(MagNewFirstTime, paramName,
+            $"{nameof(VQFParams)}.{nameof(MagNewFirstTime)} must be non-negative and finite.");
+        ThrowHelper.ThrowIfNegativeOrNotFinite(MagNewMinGyr, paramName,
+            $"{nameof(VQFParams)}.{nameof(MagNewMinGyr)} must be non-negative and finite.");
+        ThrowHelper.ThrowIfNegativeOrNotFinite(MagMinUndisturbedTime, paramName,
+            $"{nameof(VQFParams)}.{nameof(MagMinUndisturbedTime)} must be non-negative and finite.");
+        ThrowHelper.ThrowIfNegativeOrNotFinite(MagMaxRejectionTime, paramName,
+            $"{nameof(VQFParams)}.{nameof(MagMaxRejectionTime)} must be non-negative and finite.");
+        ThrowHelper.ThrowIfNegativeOrNotFinite(MagRejectionFactor, paramName,
+            $"{nameof(VQFParams)}.{nameof(MagRejectionFactor)} must be non-negative and finite.");
+    }
 }

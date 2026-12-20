@@ -20,7 +20,7 @@ public partial class VQF
     /// <returns>filter gain k</returns>
     internal static double GainFromTau(double tau, double ts)
     {
-        ThrowHelper.ThrowIfNotPositive(ts, nameof(ts), "Sampling time must be positive.");
+        ThrowHelper.ValidateSamplingTime(ts, nameof(ts));
         return tau switch
         {
             < 0.0 => 0, // k=0 for negative tau (disable update)
@@ -46,8 +46,8 @@ public partial class VQF
     internal static void FilterCoeffs(double tau, double ts, Span<double> outB, Span<double> outA,
         string tauParamName = "tau", string tauName = "Time constant")
     {
-        ThrowHelper.ThrowIfNotPositive(tau, tauParamName, $"{tauName} must be positive.");
-        ThrowHelper.ThrowIfNotPositive(ts, nameof(ts), "Sampling time must be positive.");
+        ThrowHelper.ThrowIfNotPositiveFinite(tau, tauParamName, $"{tauName} must be positive and finite.");
+        ThrowHelper.ValidateSamplingTime(ts, nameof(ts));
 
         // disable filter and use direct passthrough when tau < Ts/2 to avoid instability
         // (this corresponds to fc exceeding 90% of the Nyquist frequency)

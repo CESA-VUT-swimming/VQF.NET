@@ -26,67 +26,87 @@ namespace VqfNet;
 /// To use this class, (1) create an instance and provide the sampling time and, optionally, parameters,
 /// (2) for every sample, call one of the update methods to feed the algorithm with IMU data, and (3) access the
 /// estimation results with <see cref="Quat6D"/>, <see cref="Quat9D"/> and the other properties. If the full data is
-/// available, <see cref="UpdateBatch"/> can be used. For offline processing, see <see cref="OfflineVQF"/>.
+/// available, the <c>UpdateBatch</c> methods can be used. For offline processing, see <see cref="OfflineVQF"/>.
 /// </para>
 /// <para>
 /// This is a pure C# port of the C++ implementation. All calculations are performed in double precision.
 /// Internally (and in <see cref="VQFState"/>), quaternions are stored as [w, x, y, z] and 3x3 matrices in row-major
 /// order.
 /// </para>
+/// <para>
+/// Instances are not thread-safe: an instance must not be used from multiple threads at the same time without
+/// external synchronization. Different instances are independent of each other.
+/// </para>
 /// </remarks>
-public partial class VQF
+public sealed partial class VQF
 {
     private VQFState _state;
     private readonly VQFCoefficients _coeffs;
 
     /// <summary>
-    /// Initializes the object with default parameters.
-    /// </summary>
-    /// <param name="gyrTs">sampling time of the gyroscope measurements in seconds</param>
-    /// <param name="accTs">sampling time of the accelerometer measurements in seconds (the value of
-    /// <paramref name="gyrTs"/> is used if set to -1)</param>
-    /// <param name="magTs">sampling time of the magnetometer measurements in seconds (the value of
-    /// <paramref name="gyrTs"/> is used if set to -1)</param>
-    public VQF(double gyrTs, double accTs = -1.0, double magTs = -1.0)
-        : this(new VQFParams(), gyrTs, accTs, magTs)
-    {
-    }
-
-    /// <summary>
-    /// Initializes the object with custom parameters.
+    /// Initializes the object for the same sampling rate of all sensors.
     /// </summary>
     /// <example>
     /// <code>
-    /// var vqf = new VQF(new VQFParams { MagDistRejectionEnabled = false }, 0.01); // 100 Hz
+    /// var vqf = new VQF(0.01); // 100 Hz, default parameters
+    /// var custom = new VQF(0.01, new VQFParams { MagDistRejectionEnabled = false });
     /// </code>
     /// To use this class as a replacement for the basic version BasicVQF, pass the following parameters:
     /// <code>
-    /// var vqf = new VQF(new VQFParams
+    /// var vqf = new VQF(0.01, new VQFParams
     /// {
     ///     MotionBiasEstEnabled = false,
     ///     RestBiasEstEnabled = false,
     ///     MagDistRejectionEnabled = false,
-    /// }, 0.01);
+    /// });
     /// </code>
     /// </example>
-    /// <param name="parameters">parameters to use</param>
-    /// <param name="gyrTs">sampling time of the gyroscope measurements in seconds</param>
-    /// <param name="accTs">sampling time of the accelerometer measurements in seconds (the value of
-    /// <paramref name="gyrTs"/> is used if set to -1)</param>
-    /// <param name="magTs">sampling time of the magnetometer measurements in seconds (the value of
-    /// <paramref name="gyrTs"/> is used if set to -1)</param>
-    public VQF(VQFParams parameters, double gyrTs, double accTs = -1.0, double magTs = -1.0)
+    /// <param name="ts">sampling time of the gyroscope, accelerometer and magnetometer measurements in seconds</param>
+    /// <param name="parameters">parameters to use (null to use the default parameters)</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="ts"/> is not positive and finite, or
+    /// <paramref name="parameters"/> contains an invalid value</exception>
+    public VQF(double ts, VQFParams? parameters = null)
+        : this(ts, null, null, parameters)
     {
-        ThrowHelper.ThrowIfNull(parameters, nameof(parameters));
-        ThrowHelper.ThrowIfNotPositive(gyrTs, nameof(gyrTs), "Sampling time must be positive.");
+    }
+
+    /// <summary>
+    /// Initializes the object for different sampling rates of the sensors.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// var vqf = new VQF(0.005, 0.01, 0.05); // gyroscope 200 Hz, accelerometer 100 Hz, magnetometer 20 Hz
+    /// </code>
+    /// </example>
+    /// <param name="gyrTs">sampling time of the gyroscope measurements in seconds</param>
+    /// <param name="accTs">sampling time of the accelerometer measurements in seconds (null to use
+    /// <paramref name="gyrTs"/>)</param>
+    /// <param name="magTs">sampling time of the magnetometer measurements in seconds (null to use
+    /// <paramref name="gyrTs"/>)</param>
+    /// <param name="parameters">parameters to use (null to use the default parameters)</param>
+    /// <exception cref="ArgumentOutOfRangeException">a sampling time is not positive and finite, or
+    /// <paramref name="parameters"/> contains an invalid value</exception>
+    public VQF(double gyrTs, double? accTs, double? magTs, VQFParams? parameters = null)
+    {
+        ThrowHelper.ValidateSamplingTime(gyrTs, nameof(gyrTs));
+        if (accTs.HasValue)
+        {
+            ThrowHelper.ValidateSamplingTime(accTs.Value, nameof(accTs));
+        }
+        if (magTs.HasValue)
+        {
+            ThrowHelper.ValidateSamplingTime(magTs.Value, nameof(magTs));
+        }
+        parameters ??= new VQFParams();
+        parameters.Validate(nameof(parameters));
 
         Params = parameters;
         _state = new VQFState();
         _coeffs = new VQFCoefficients
         {
             GyrTs = gyrTs,
-            AccTs = accTs > 0 ? accTs : gyrTs,
-            MagTs = magTs > 0 ? magTs : gyrTs,
+            AccTs = accTs ?? gyrTs,
+            MagTs = magTs ?? gyrTs,
         };
 
         Setup();
@@ -161,32 +181,47 @@ public partial class VQF
     }
 
     /// <summary>
+    /// Performs batch update for multiple samples at once (magnetometer-free).
+    /// </summary>
+    /// <remarks>
+    /// All data must have the same sampling rate, i.e. the instance should have been created with the same sampling
+    /// time for all sensors. The 9D outputs of the result are null (see <see cref="VQFBatchResult.HasMagnetometer"/>).
+    /// </remarks>
+    /// <param name="gyr">gyroscope measurements in rad/s</param>
+    /// <param name="acc">accelerometer measurements in m/s² (same length as <paramref name="gyr"/>)</param>
+    /// <returns>the estimation results for every sample</returns>
+    /// <exception cref="ArgumentException">the inputs have different lengths</exception>
+    public VQFBatchResult UpdateBatch(ReadOnlySpan<Vector3D> gyr, ReadOnlySpan<Vector3D> acc) =>
+        UpdateBatch(gyr, acc, []);
+
+    /// <summary>
     /// Performs batch update for multiple samples at once.
     /// </summary>
     /// <remarks>
-    /// All data must have the same sampling rate. If <paramref name="mag"/> is empty, the magnetometer update is
-    /// skipped and the 9D outputs (<see cref="VQFBatchResult.Quat9D"/>, <see cref="VQFBatchResult.Delta"/>,
-    /// <see cref="VQFBatchResult.MagDistDetected"/>) are null.
+    /// All data must have the same sampling rate, i.e. the instance should have been created with the same sampling
+    /// time for all sensors. If <paramref name="mag"/> is empty, the magnetometer update is skipped and the 9D outputs
+    /// are null (see <see cref="VQFBatchResult.HasMagnetometer"/>).
     /// </remarks>
     /// <param name="gyr">gyroscope measurements in rad/s</param>
     /// <param name="acc">accelerometer measurements in m/s² (same length as <paramref name="gyr"/>)</param>
     /// <param name="mag">magnetometer measurements in arbitrary units (same length as <paramref name="gyr"/> or
     /// empty)</param>
     /// <returns>the estimation results for every sample</returns>
+    /// <exception cref="ArgumentException">the inputs have different lengths</exception>
     public VQFBatchResult UpdateBatch(ReadOnlySpan<Vector3D> gyr, ReadOnlySpan<Vector3D> acc,
-        ReadOnlySpan<Vector3D> mag = default)
+        ReadOnlySpan<Vector3D> mag)
     {
         ThrowHelper.ValidateBatchArguments(gyr, acc, mag);
         bool hasMag = !mag.IsEmpty;
         var result = VQFBatchResult.Allocate(gyr.Length, hasMag);
         for (int i = 0; i < gyr.Length; i++)
         {
-            if (hasMag)
+            if (result.HasMagnetometer)
             {
                 Update(gyr[i], acc[i], mag[i]);
-                result.Quat9D![i] = Quat9D;
-                result.Delta![i] = _state.Delta;
-                result.MagDistDetected![i] = _state.MagDistDetected;
+                result.Quat9D[i] = Quat9D;
+                result.Delta[i] = _state.Delta;
+                result.MagDistDetected[i] = _state.MagDistDetected;
             }
             else
             {
@@ -609,14 +644,24 @@ public partial class VQF
     /// identity matrix.
     /// </remarks>
     /// <param name="bias">gyroscope bias estimate in rad/s</param>
-    /// <param name="sigma">standard deviation of the estimation uncertainty (rad/s) - set to -1 (default) in
-    /// order to not change the estimation covariance matrix</param>
-    public void SetBiasEstimate(Vector3D bias, double sigma = -1.0)
+    /// <param name="sigma">standard deviation of the estimation uncertainty in rad/s (null to not change the
+    /// estimation covariance matrix)</param>
+    /// <exception cref="ArgumentOutOfRangeException">a component of <paramref name="bias"/> is not finite, or
+    /// <paramref name="sigma"/> is not positive and finite</exception>
+    public void SetBiasEstimate(Vector3D bias, double? sigma = null)
     {
-        bias.CopyTo(_state.Bias);
-        if (sigma > 0)
+        ThrowHelper.ThrowIfNotFinite(bias.X, nameof(bias), "Bias estimate must be finite.");
+        ThrowHelper.ThrowIfNotFinite(bias.Y, nameof(bias), "Bias estimate must be finite.");
+        ThrowHelper.ThrowIfNotFinite(bias.Z, nameof(bias), "Bias estimate must be finite.");
+        if (sigma.HasValue)
         {
-            double p = Square(sigma * (180.0 * 100.0 / Pi));
+            ThrowHelper.ThrowIfNotPositiveFinite(sigma.Value, nameof(sigma), "Sigma must be positive and finite.");
+        }
+
+        bias.CopyTo(_state.Bias);
+        if (sigma.HasValue)
+        {
+            double p = Square(sigma.Value * (180.0 * 100.0 / Pi));
             Matrix3SetToScaledIdentity(p, _state.BiasP);
         }
     }
@@ -639,27 +684,32 @@ public partial class VQF
     /// suitable. The values are the last deviations for gyroscope and accelerometer, relative to the threshold.
     /// In order for rest to be detected, both values must stay below 1.
     /// </remarks>
-    public (double Gyr, double Acc) RelativeRestDeviations =>
-        (Math.Sqrt(_state.RestLastSquaredDeviations[0]) / (Params.RestThGyr * (Pi / 180.0)),
-         Math.Sqrt(_state.RestLastSquaredDeviations[1]) / Params.RestThAcc);
+    public RestDeviations RelativeRestDeviations => new(
+        Math.Sqrt(_state.RestLastSquaredDeviations[0]) / (Params.RestThGyr * (Pi / 180.0)),
+        Math.Sqrt(_state.RestLastSquaredDeviations[1]) / Params.RestThAcc);
 
     /// <summary>
-    /// Norm of the currently accepted magnetic field reference.
+    /// Norm of the currently accepted magnetic field reference (in the units of the magnetometer measurements, 0 if
+    /// no reference has been accepted yet).
     /// </summary>
     public double MagRefNorm => _state.MagRefNorm;
 
     /// <summary>
-    /// Dip angle of the currently accepted magnetic field reference.
+    /// Dip angle of the currently accepted magnetic field reference (in rad).
     /// </summary>
     public double MagRefDip => _state.MagRefDip;
 
     /// <summary>
     /// Overwrites the current magnetic field reference.
     /// </summary>
-    /// <param name="norm">norm of the magnetic field reference</param>
-    /// <param name="dip">dip angle of the magnetic field reference</param>
+    /// <param name="norm">norm of the magnetic field reference (in the units of the magnetometer measurements)</param>
+    /// <param name="dip">dip angle of the magnetic field reference in rad</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="norm"/> is not non-negative and finite, or
+    /// <paramref name="dip"/> is not finite</exception>
     public void SetMagRef(double norm, double dip)
     {
+        ThrowHelper.ThrowIfNegativeOrNotFinite(norm, nameof(norm), "Norm must be non-negative and finite.");
+        ThrowHelper.ThrowIfNotFinite(dip, nameof(dip), "Dip angle must be finite.");
         _state.MagRefNorm = norm;
         _state.MagRefDip = dip;
     }
@@ -669,6 +719,7 @@ public partial class VQF
     /// </summary>
     /// <remarks>For more details, see <see cref="VQFParams.TauAcc"/>.</remarks>
     /// <param name="tauAcc">time constant τ_acc in seconds</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="tauAcc"/> is not positive and finite</exception>
     public void SetTauAcc(double tauAcc)
     {
         // exact comparison as in the C++ implementation: only an unchanged value skips the coefficient update
@@ -711,9 +762,11 @@ public partial class VQF
     /// Sets the time constant for the magnetometer update.
     /// </summary>
     /// <remarks>For more details, see <see cref="VQFParams.TauMag"/>.</remarks>
-    /// <param name="tauMag">time constant τ_mag in seconds</param>
+    /// <param name="tauMag">time constant τ_mag in seconds (negative to disable the heading correction)</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="tauMag"/> is NaN</exception>
     public void SetTauMag(double tauMag)
     {
+        ThrowHelper.ThrowIfNaN(tauMag, nameof(tauMag), "Time constant must not be NaN.");
         Params = Params with { TauMag = tauMag };
         _coeffs.KMag = GainFromTau(Params.TauMag, _coeffs.MagTs);
     }
@@ -721,6 +774,8 @@ public partial class VQF
     /// <summary>
     /// Enables/disables gyroscope bias estimation during motion.
     /// </summary>
+    /// <remarks>For more details, see <see cref="VQFParams.MotionBiasEstEnabled"/>.</remarks>
+    /// <param name="enabled">true to enable, false to disable</param>
     public void SetMotionBiasEstEnabled(bool enabled)
     {
         if (Params.MotionBiasEstEnabled == enabled)
@@ -735,6 +790,8 @@ public partial class VQF
     /// <summary>
     /// Enables/disables rest detection and bias estimation during rest.
     /// </summary>
+    /// <remarks>For more details, see <see cref="VQFParams.RestBiasEstEnabled"/>.</remarks>
+    /// <param name="enabled">true to enable, false to disable</param>
     public void SetRestBiasEstEnabled(bool enabled)
     {
         if (Params.RestBiasEstEnabled == enabled)
@@ -754,6 +811,8 @@ public partial class VQF
     /// <summary>
     /// Enables/disables magnetic disturbance detection and rejection.
     /// </summary>
+    /// <remarks>For more details, see <see cref="VQFParams.MagDistRejectionEnabled"/>.</remarks>
+    /// <param name="enabled">true to enable, false to disable</param>
     public void SetMagDistRejectionEnabled(bool enabled)
     {
         if (Params.MagDistRejectionEnabled == enabled)
@@ -778,8 +837,13 @@ public partial class VQF
     /// <remarks>
     /// For details about the parameters, see <see cref="VQFParams.RestThGyr"/> and <see cref="VQFParams.RestThAcc"/>.
     /// </remarks>
+    /// <param name="thGyr">angular velocity threshold in °/s</param>
+    /// <param name="thAcc">acceleration threshold in m/s²</param>
+    /// <exception cref="ArgumentOutOfRangeException">a threshold is not non-negative and finite</exception>
     public void SetRestDetectionThresholds(double thGyr, double thAcc)
     {
+        ThrowHelper.ThrowIfNegativeOrNotFinite(thGyr, nameof(thGyr), "Threshold must be non-negative and finite.");
+        ThrowHelper.ThrowIfNegativeOrNotFinite(thAcc, nameof(thAcc), "Threshold must be non-negative and finite.");
         Params = Params with { RestThGyr = thGyr, RestThAcc = thAcc };
     }
 
@@ -809,10 +873,6 @@ public partial class VQF
     public void SetState(VQFState state)
     {
         ThrowHelper.ThrowIfNull(state, nameof(state));
-        if (!state.HasValidLayout())
-        {
-            throw new ArgumentException("State arrays have invalid lengths.", nameof(state));
-        }
         _state = state.Clone();
     }
 

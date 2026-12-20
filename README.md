@@ -31,8 +31,13 @@ This port is maintained separately from the upstream repository (see
 The algorithm is a 1:1 port of the C++ implementation (including the offline version, `OfflineVQF`), while the API
 follows .NET conventions: measurements are passed as `Vector3D` and orientations returned as `QuaternionD`
 (double-precision value types), the results are exposed as properties (e.g. `Quat6D`, `BiasEstimate`), the parameters
-are an immutable `VQFParams` record set with an object initializer, and `UpdateBatch` returns a `VQFBatchResult`. The
-XML documentation comments are shipped with the library and are shown by IDEs.
+are an immutable `VQFParams` record set with an object initializer, and `UpdateBatch` returns a `VQFBatchResult`.
+The XML documentation comments are shipped with the library and are shown by IDEs. Invalid parameters and sampling
+times are rejected with an `ArgumentOutOfRangeException`. Instances of `VQF` are not thread-safe.
+
+In projects with C# versions before 9 (e.g. the default C# 7.3 of .NET Framework projects), init-only properties cannot
+be set; use the constructor with named arguments instead:
+`new VQFParams(tauAcc: 1.0, magDistRejectionEnabled: false)`.
 
 As in the pure Python and Matlab implementations of VQF, there is no separate basic version: `VQF` with
 `MotionBiasEstEnabled`, `RestBiasEstEnabled` and `MagDistRejectionEnabled` set to false is equivalent to `BasicVQF`,
@@ -56,7 +61,7 @@ static void Run(bool basic)
         ? new VQFParams { RestBiasEstEnabled = false, MotionBiasEstEnabled = false, MagDistRejectionEnabled = false }
         : new VQFParams();
 
-    var vqf = new VQF(parameters, 0.01);
+    var vqf = new VQF(0.01, parameters);
     for (int i = 0; i < 6000; i++)
     {
         vqf.Update(gyr, acc);

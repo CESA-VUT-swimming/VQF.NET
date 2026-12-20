@@ -16,6 +16,13 @@ namespace VqfNet;
 /// </remarks>
 public sealed class VQFState
 {
+    /// <summary>
+    /// Creates a zero-initialized state; use <see cref="VQF.GetState"/> to obtain a valid state.
+    /// </summary>
+    internal VQFState()
+    {
+    }
+
     /// <summary>Angular velocity strapdown integration quaternion.</summary>
     public double[] GyrQuat { get; private set; } = new double[4];
 
@@ -67,7 +74,8 @@ public sealed class VQFState
     /// <summary>Last (squared) deviations from the reference of the last sample used in rest detection.</summary>
     public double[] RestLastSquaredDeviations { get; private set; } = new double[2];
 
-    /// <summary>The current duration for which all sensor readings are within the rest detection thresholds.</summary>
+    /// <summary>The current duration (in seconds) for which all sensor readings are within the rest detection
+    /// thresholds.</summary>
     public double RestT { get; set; }
 
     /// <summary>Last low-pass filtered gyroscope measurement used as the reference for rest detection.</summary>
@@ -82,50 +90,33 @@ public sealed class VQFState
     /// <summary>Internal low-pass filter state for <see cref="RestLastAccLp"/>.</summary>
     public double[] RestAccLpState { get; private set; } = new double[3 * 2];
 
-    /// <summary>Norm of the currently accepted magnetic field reference.</summary>
+    /// <summary>Norm of the currently accepted magnetic field reference (in the units of the magnetometer).</summary>
     public double MagRefNorm { get; set; }
 
-    /// <summary>Dip angle of the currently accepted magnetic field reference.</summary>
+    /// <summary>Dip angle of the currently accepted magnetic field reference (in rad).</summary>
     public double MagRefDip { get; set; }
 
-    /// <summary>The current duration for which the current norm and dip are close to the reference.</summary>
+    /// <summary>The current duration (in seconds) for which the current norm and dip are close to the
+    /// reference.</summary>
     public double MagUndisturbedT { get; set; }
 
-    /// <summary>The current duration for which the magnetic field was rejected.</summary>
+    /// <summary>The current duration (in seconds) for which the magnetic field was rejected.</summary>
     public double MagRejectT { get; set; }
 
     /// <summary>Norm of the alternative magnetic field reference currently being evaluated.</summary>
     public double MagCandidateNorm { get; set; }
 
-    /// <summary>Dip angle of the alternative magnetic field reference currently being evaluated.</summary>
+    /// <summary>Dip angle of the alternative magnetic field reference currently being evaluated (in rad).</summary>
     public double MagCandidateDip { get; set; }
 
-    /// <summary>The current duration for which the norm and dip are close to the candidate.</summary>
+    /// <summary>The current duration (in seconds) for which the norm and dip are close to the candidate.</summary>
     public double MagCandidateT { get; set; }
 
-    /// <summary>Norm and dip angle of the current magnetometer measurements.</summary>
+    /// <summary>Norm and dip angle (in rad) of the current magnetometer measurements.</summary>
     public double[] MagNormDip { get; private set; } = new double[2];
 
     /// <summary>Internal low-pass filter state for the current norm and dip angle.</summary>
     public double[] MagNormDipLpState { get; private set; } = new double[2 * 2];
-
-    /// <summary>
-    /// All array-valued state elements, used for copying and validation.
-    /// </summary>
-    private double[][] Arrays =>
-    [
-        GyrQuat, AccQuat, LastAccLp, AccLpState, Bias, BiasP, MotionBiasEstRLpState, MotionBiasEstBiasLpState,
-        RestLastSquaredDeviations, RestLastGyrLp, RestGyrLpState, RestLastAccLp, RestAccLpState, MagNormDip,
-        MagNormDipLpState,
-    ];
-
-    /// <summary>
-    /// Returns true if all arrays exist and have the expected lengths.
-    /// </summary>
-    internal bool HasValidLayout()
-    {
-        return Arrays.Zip(new VQFState().Arrays, (actual, expected) => actual.Length == expected.Length).All(valid => valid);
-    }
 
     /// <summary>
     /// Creates a deep copy of the state.
